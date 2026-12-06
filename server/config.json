@@ -1,0 +1,29 @@
+{
+  "ollama_url": "http://localhost:11434",
+  "model": "safora",
+  "web_port": 8700,
+  "blender_port": 9876,
+  "unity_port": 6400,
+  "output_dir": "C:/Forge/output",
+  "image_to_3d_dir": "C:/Forge/TripoSR",
+  "image_to_3d_cmd": [
+    "python",
+    "run.py",
+    "{image}",
+    "--output-dir",
+    "{out}",
+    "--model-save-format",
+    "glb",
+    "--bake-texture"
+  ],
+  "blender_exe": "C:/Program Files/Blender Foundation/Blender 4.2/blender.exe",
+  "unity_exe": "C:/Program Files/Unity/Hub/Editor/2022.3.50f1/Editor/Unity.exe",
+  "unity_project": "C:/Users/YOU/MyGame",
+  "swarm": {
+    "parallel": 4,
+    "self_unlock": true,
+    "max_steps_per_helper": 80,
+    "auto_delegate": true,
+    "max_verify_rounds": 5
+  }
+}
