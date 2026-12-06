@@ -1,0 +1,7 @@
+server/auth.json
+server/jobs/
+server/agents/
+server/agents_remote/
+server/swarm.json
+__pycache__/
+*.pyc
