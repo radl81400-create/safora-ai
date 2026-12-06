@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Safora AI</title>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#0d0f14;color:#e6e8ee}
+  header{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid #222}
+  h1{margin:0;font-size:22px;letter-spacing:1px}
+  #clock{font-variant-numeric:tabular-nums;color:#8fd3ff}
+  main{max-width:900px;margin:auto;padding:20px}
+  form,.job{background:#161a22;border:1px solid #232a36;border-radius:12px;padding:16px;margin-bottom:16px}
+  textarea,input{width:100%;box-sizing:border-box;background:#0d0f14;color:#fff;border:1px solid #2c3442;border-radius:8px;padding:10px;margin:6px 0 12px}
+  button{background:#4f8cff;color:#fff;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer;margin-right:6px}
+  button.ghost{background:#2a3140}
+  .status{font-size:12px;padding:3px 8px;border-radius:99px;background:#2a3140}
+  .running{background:#1f6f3f}.finished{background:#4f8cff}.deadline_reached{background:#a06a00}
+  nav{display:flex;gap:8px;margin-bottom:16px}
+  nav button{background:#2a3140}nav button.on{background:#7c5cff}
+  .tab{display:none}.tab.on{display:block}
+  #code pre{max-height:none;min-height:300px;color:#9dff9d}
+  #screen{width:100%;border-radius:12px;border:1px solid #232a36;background:#000}
+  #doing{margin:8px 0;color:#8fd3ff}
+  .comp{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  #bot{background:#fffaf0;border-radius:12px;border:1px solid #232a36}
+  .badge{display:inline-block;font-weight:700;padding:6px 12px;border-radius:99px;background:#2a3140;font-size:15px}
+  .b-animating{background:#c2410c}.b-modeling{background:#0e7490}.b-coding{background:#15803d}
+  .b-searching{background:#1d4ed8}.b-thinking{background:#6d28d9}.b-building{background:#a16207}
+  button.sm{padding:5px 10px;font-size:12px}button.sm.on{background:#7c5cff}
+  #lock{position:fixed;inset:0;background:#fffaf0;display:none;align-items:center;justify-content:center;z-index:9;color:#2b2118}
+  .lockbox{text-align:center;max-width:320px;font-family:"Comic Sans MS","Comic Neue",cursive}
+  .lockbox input{font-size:28px;letter-spacing:8px;text-align:center;background:#fff;color:#2b2118;border:2.5px solid #2b2118;border-radius:14px 10px 16px 9px}
+  .lockbox button{background:#e8743b;border:2.5px solid #2b2118;border-radius:12px 9px 14px 10px}
+  .agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+  .agent{background:#fffaf0;color:#2b2118;border:2px solid #2b2118;border-radius:14px 10px 16px 9px;padding:8px;font-size:12px;font-family:"Comic Sans MS","Comic Neue",cursive}
+  .agent b{font-size:14px}.agent .st{display:inline-block;padding:1px 7px;border-radius:99px;color:#fff;font-size:11px}
+  .st-working{background:#15803d}.st-queued{background:#6b7280}.st-finished{background:#4f8cff}.st-stopped,.st-deadline_reached{background:#a16207}.st-idle{background:#7c5cff}.st-retired{background:#374151}
+  #inbox p{margin:4px 0;font-size:13px;background:#161a22;border-left:3px solid #7dff9b;padding:6px 8px;border-radius:6px}
+  .agent canvas{display:block;margin:auto}
+  #cmd{font-family:Consolas,monospace;background:#0d0f14;color:#ffb38a;padding:10px;border-radius:8px;user-select:all}
+  pre{white-space:pre-wrap;font-size:12px;background:#0d0f14;padding:8px;border-radius:8px;max-height:220px;overflow:auto}
+</style>
+</head>
+<body>
+<div id="lock">
+  <div class="lockbox">
+    <canvas id="lockbot" width="120" height="110"></canvas>
+    <h2>Safora is locked</h2>
+    <p>Type the pairing code shown in your terminal after you unlocked Safora.</p>
+    <form id="pairf"><input name="code" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off"><button>Unlock</button></form>
+    <p id="pairerr"></p>
+  </div>
+</div>
+<header><h1>SAFORA AI</h1><div><button onclick="fetch('/api/summon',{method:'POST'})">Summon Safora</button> <span id="clock">--:--:--</span></div></header>
+<main>
+  <nav>
+    <button class="on" onclick="tab('build',this)">Build</button>
+    <button onclick="tab('code',this)">Code</button>
+    <button onclick="tab('computer',this)">Computer</button>
+    <button onclick="tab('agents',this)">Agents <span id="acount"></span></button>
+  </nav>
+  <section id="agents" class="tab">
+    <div id="swlock">
+      <p>Sub agents are locked. When Safora needs help it climbs down to its terminal and types this itself, or you can type it there:</p>
+      <div id="cmd">Get access to sub agents//get now</div>
+    </div>
+    <p id="swinfo"></p>
+    <form id="spawnf"><b>Send out helpers yourself</b> (one task per line)
+      <textarea name="tasks" rows="3" placeholder="Model a stone well with a wooden roof&#10;Rig and animate a wolf: walk, run, idle"></textarea>
+      <button>Spawn helpers</button></form>
+    <h3>Reports to main Safora</h3><div id="inbox"><p>No reports yet.</p></div>
+    <div class="agrid" id="agrid"></div>
+  </section>
+  <section id="code" class="tab">
+    <div id="codeinfo">Safora isn't coding right now.</div>
+    <pre id="codelive"></pre>
+    <h3>Earlier code</h3><div id="codehist"></div>
+  </section>
+  <section id="computer" class="tab">
+    <div class="comp">
+      <canvas id="bot" width="260" height="210"></canvas>
+      <div>
+        <div id="badge" class="badge">Idle</div>
+        <div id="doing">Idle</div>
+        <div class="views">View:
+          <button class="ghost sm on" onclick="setFocus('auto',this)">Follow Safora</button>
+          <button class="ghost sm" onclick="setFocus('blender',this)">Blender</button>
+          <button class="ghost sm" onclick="setFocus('unity',this)">Unity</button>
+          <button class="ghost sm" onclick="setFocus('desktop',this)">Whole screen</button>
+        </div>
+      </div>
+    </div>
+    <img id="screen" alt="Live view of what Safora is doing">
+    <div id="searchres"></div>
+  </section>
+  <section id="build" class="tab on">
+  <form id="f">
+    <label>What should Safora build?</label>
+    <textarea name="goal" rows="4" placeholder="A photorealistic abandoned gas station at sunset, with a drivable car and a third-person character"></textarea>
+    <label>Reference picture (optional, turned into a 3D model)</label>
+    <input type="file" name="image" accept="image/*">
+    <label>Time limit in minutes (0 = no limit)</label>
+    <input type="number" name="minutes" value="120" min="0">
+    <button>Start building</button>
+  </form>
+  <div id="jobs"></div>
+  </section>
+</main>
+<script>
+// ---------- lock screen ----------
+const _fetch = window.fetch;
+window.fetch = async (...a) => { const r = await _fetch(...a); if (r.status === 401) showLock(); return r; };
+function showLock(){ document.getElementById('lock').style.display='flex'; }
+document.getElementById('pairf').onsubmit = async e => {
+  e.preventDefault();
+  const r = await _fetch('/api/pair',{method:'POST',body:new FormData(e.target)});
+  if (r.ok) { document.getElementById('lock').style.display='none'; load(); syncClock(); }
+  else document.getElementById('pairerr').textContent='That code is not right. Check your terminal.';
+};
+(function lockBot(){ const c=document.getElementById('lockbot').getContext('2d'); let t=0;
+  (function f(){ t++; c.clearRect(0,0,120,110); const y=62+Math.sin(t*.06)*3;
+    c.lineJoin='round'; c.lineCap='round';
+    c.fillStyle='#ff6b3d'; c.strokeStyle='#1f1a17'; c.lineWidth=2.2;
+    c.beginPath(); c.moveTo(42,y+20); c.quadraticCurveTo(20,y+26+Math.sin(t*.1)*4,8,y+22); c.lineTo(10,y+30); c.quadraticCurveTo(24,y+34,44,y+28); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle='#f7f3ec'; c.lineWidth=2.6; c.beginPath(); c.ellipse(60,y,27,26,0,0,7); c.fill(); c.stroke();
+    c.fillStyle='#ff6b3d'; for(const s of [-1,1]){ c.beginPath(); c.ellipse(60+s*26,y+2,4.5,8,0,0,7); c.fill(); c.stroke(); }
+    c.fillStyle='#16212e'; c.beginPath(); c.moveTo(41,y-9); c.lineTo(52,y-14); c.lineTo(68,y-14); c.lineTo(79,y-9); c.lineTo(78,y+7); c.lineTo(66,y+11); c.lineTo(54,y+11); c.lineTo(42,y+7); c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle='#5ef2ff'; c.lineWidth=3; for(const ex of [52,68]){ c.beginPath(); c.arc(ex,y-2,4,.1*Math.PI,.9*Math.PI); c.stroke(); }
+    c.fillStyle='#ff6b3d'; c.strokeStyle='#1f1a17'; c.lineWidth=2.2; c.beginPath(); c.rect(43,y+18,34,8); c.fill(); c.stroke();
+    c.beginPath(); c.moveTo(60,y-25); c.lineTo(60+Math.sin(t*.06)*4,y-38); c.stroke();
+    c.fillStyle='#8fd18a'; c.beginPath(); c.ellipse(66+Math.sin(t*.06)*4,y-40,7,3.5,0,0,7); c.fill(); c.stroke();
+    c.fillStyle='#1f1a17'; c.font='bold 14px cursive'; c.fillText('z',88+Math.sin(t*.05)*3,y-22-(t%60)/6);
+    requestAnimationFrame(f); })(); })();
+let offset = 0;
+async function syncClock(){const r=await fetch('/api/clock');const j=await r.json();offset=new Date(j.utc)-Date.now();}
+setInterval(()=>{document.getElementById('clock').textContent=new Date(Date.now()+offset).toLocaleTimeString()},500);
+syncClock();
+
+document.getElementById('f').onsubmit = async e => {
+  e.preventDefault();
+  await fetch('/api/jobs',{method:'POST',body:new FormData(e.target)});
+  e.target.reset(); load();
+};
+async function ctl(id,op){await fetch(`/api/jobs/${id}/${op}`,{method:'POST'});load();}
+function left(d){if(!d)return 'no limit';const m=Math.round((new Date(d)-Date.now()-offset)/60000);return m>0?m+' min left':'time is up';}
+async function load(){
+  const jobs = await (await fetch('/api/jobs')).json();
+  document.getElementById('jobs').innerHTML = jobs.reverse().map(j=>`
+    <div class="job">
+      <div style="display:flex;justify-content:space-between"><b>${j.goal.replace(/</g,'&lt;')}</b>
+      <span class="status ${j.status}">${j.status}</span></div>
+      <p>${j.steps.length} steps · ${left(j.deadline)}</p>
+      <button class="ghost" onclick="ctl('${j.id}','pause')">Pause</button>
+      <button class="ghost" onclick="ctl('${j.id}','resume')">Resume</button>
+      <button class="ghost" onclick="ctl('${j.id}','stop')">Stop</button>
+      ${(j.board||[]).length?`<div><b>Task board</b> ${j.board.filter(b=>b.status==='verified').length}/${j.board.length} verified<br>${j.board.map(b=>`<small>${{todo:'⬜',doing:'🔨',done:'📦',verified:'✅'}[b.status]||''} ${esc(b.item)} <i>${esc(b.owner||'')}</i></small>`).join('<br>')}</div>`:''}
+      <pre>${j.steps.slice(-6).reverse().map(s=>`[${s.time}] ${s.action.action} — ${s.action.why||s.action.text||''}\n  → ${JSON.stringify(s.result).slice(0,240)}`).join('\n').replace(/</g,'&lt;')}</pre>
+    </div>`).join('');
+}
+let current='build';
+function tab(name,btn){current=name;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id===name));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b===btn));}
+const esc=s=>(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+async function live(){
+  const l = await (await fetch('/api/live')).json();
+  const what = {idle:'Idle',thinking:'Thinking (planning, then double-checking)…',coding:'Coding',building:l.label||'Building'}[l.phase]||l.phase;
+  document.getElementById('doing').textContent = what + (l.why?' — '+l.why:'');
+  if(l.phase==='coding'){document.getElementById('codeinfo').textContent='Writing now: '+(l.why||'');
+    document.getElementById('codelive').innerHTML=esc(l.code);}
+  window.LIVE=l;
+  const act=l.activity||l.phase||'idle';
+  const names={animating:'🎬 Animating',modeling:'🧊 Making a 3D model',coding:'💻 Coding',searching:'🔎 Searching the web',
+    thinking:'🧠 Thinking',building:'🛠 Building in Unity',exporting:'📦 Exporting',planning:'📝 Planning',idle:'😴 Idle'};
+  const bd=document.getElementById('badge'); bd.textContent=names[act]||act; bd.className='badge b-'+act;
+  if(current==='computer') document.getElementById('screen').src='/api/screen?focus='+focus+'&t='+Date.now();
+  if(current==='computer' && l.activity==='searching'){
+    const jobs=await (await fetch('/api/jobs')).json();
+    const last=jobs.flatMap(j=>j.steps).filter(s=>s.action&&s.action.action==='web_search').pop();
+    document.getElementById('searchres').innerHTML=last&&last.result.results?last.result.results.map(r=>`<p><b>${esc(r.title)}</b><br>${esc(r.snippet)}</p>`).join(''):'';
+  } else document.getElementById('searchres').innerHTML='';
+  if(current==='code'){
+    const jobs = await (await fetch('/api/jobs')).json();
+    const steps = jobs.flatMap(j=>j.steps).filter(s=>s.action&&(s.action.code||(s.action.command||{}).code)).slice(-15).reverse();
+    document.getElementById('codehist').innerHTML = steps.map(s=>`<p>[${s.time}] ${esc(s.action.why||s.action.action)} ${s.result&&s.result.ok?'✅':'❌'}</p><pre>${esc(s.action.code||s.action.command.code)}</pre>`).join('');
+  }
+}
+let focus='auto';
+const ACOL={idle:'#c49bff',working:'#7dff9b',queued:'#9aa3b2',finished:'#5ec8ff',stopped:'#ffb347',deadline_reached:'#ffb347'};
+function miniHead(cv,status,n){
+  const c=cv.getContext('2d'),t=Date.now()/100;c.clearRect(0,0,60,52);c.lineWidth=2;c.strokeStyle='#1f1a17';
+  const cx=30,cy=26+Math.sin(t*.3+n)*2;
+  c.fillStyle='#ff6b3d';c.fillRect(cx-12,cy+12,24,5);c.strokeRect(cx-12,cy+12,24,5);
+  c.fillStyle='#f7f3ec';c.beginPath();c.arc(cx,cy,15,0,7);c.fill();c.stroke();
+  c.fillStyle='#16212e';c.beginPath();c.ellipse(cx,cy+1,11,7,0,0,7);c.fill();c.stroke();
+  c.fillStyle=ACOL[status]||'#5ef2ff';
+  for(const s of [-1,1]){ if(status==='working'){c.fillRect(cx+s*5-3,cy,6,2.5);} else {c.beginPath();c.ellipse(cx+s*5,cy,2,3.5,0,0,7);c.fill();} }
+  c.beginPath();c.moveTo(cx,cy-15);c.lineTo(cx+Math.sin(t*.2)*3,cy-22);c.stroke();
+  c.fillStyle='#8fd18a';c.beginPath();c.ellipse(cx+4+Math.sin(t*.2)*3,cy-23,5,2.5,0,0,7);c.fill();c.stroke();
+}
+async function agents(){
+  const r=await fetch('/api/swarm'); if(!r.ok) return; const sw=await r.json();
+  document.getElementById('acount').textContent=sw.active?`(${sw.active})`:'';
+  document.getElementById('swlock').style.display=sw.unlocked?'none':'block';
+  document.getElementById('swinfo').textContent=sw.unlocked?`${sw.active} of ${sw.max} helpers active · ${sw.parallel} work at the same time on this PC, the rest wait or go to joined PCs.`:'';
+  if(current!=='agents') return;
+  if(sw.inbox&&sw.inbox.length) document.getElementById('inbox').innerHTML=sw.inbox.map(m=>`<p>📨 <small>${esc(m.time)}</small> ${esc(m.text)}</p>`).join('');
+  document.getElementById('agrid').innerHTML=sw.agents.slice(0,120).map(a=>`<div class="agent"><canvas width="60" height="52" data-s="${a.status}" data-n="${a.n}"></canvas>
+    <b>${(sw.roles||{})[a.role]||''} Safora #${a.n}</b> <span class="st st-${a.status}">${a.phase==='double-checking'?'double-checking':a.status.replace('_',' ')}</span><br>
+    <i>${esc((a.role||'').replace('_',' '))}</i> · ${esc(a.task).slice(0,90)}<br>
+    ${a.checks!==null&&a.checks!==undefined?`<small>${a.checks===10?'✅':'🔁'} checks ${a.checks}/10 (round ${a.rounds})</small><br>`:''}
+    <small>💻 ${esc(a.computer)} · ${a.jobs_done?a.jobs_done+' jobs done · ':''}${a.steps} steps${a.files&&a.files.length?' · 📦 '+a.files.length:''}</small>
+    ${['queued','working','idle'].includes(a.status)?`<br><button class="sm" onclick="fetch('/api/swarm/${a.id}/stop',{method:'POST'})">Stop</button>`:''}</div>`).join('');
+}
+setInterval(()=>document.querySelectorAll('#agrid canvas').forEach(cv=>miniHead(cv,cv.dataset.s,+cv.dataset.n)),120);
+document.getElementById('spawnf').onsubmit=async e=>{e.preventDefault();
+  const r=await (await fetch('/api/swarm/spawn',{method:'POST',body:new FormData(e.target)})).json();
+  if(!r.ok) alert(r.error||'Could not spawn helpers'); else {e.target.reset();agents();}};
+function setFocus(f,btn){focus=f;document.querySelectorAll('.views button').forEach(b=>b.classList.toggle('on',b===btn));}
+
+// Mini Safora on the Computer tab: same hand-drawn character as the desktop sprite
+const bot=document.getElementById('bot'), g=bot.getContext('2d'); let T=0;
+const C={ink:'#1f1a17',paper:'#fffaf0',helmet:'#f7f3ec',suit:'#e6ddcd',visor:'#16212e',lid:'#3a3f4b',base:'#2a2e37',
+  pack:'#8c94a3',hatch:'#b9ab95',leaf:'#8fd18a',scarf:'#ff6b3d',fo:'#ffb347',fi:'#fff3b0'};
+const GLOW={default:'#5ef2ff',coding:'#7dff9b',animating:'#ff9f43',modeling:'#5ef2ff',searching:'#ffe066',building:'#c49bff',thinking:'#c49bff'};
+const VLIT={coding:'#0d2a1c',animating:'#2a1608',modeling:'#082630',searching:'#2a2508'};
+function drawBot(){
+  T++; const l=window.LIVE||{}; const act=l.activity||'idle';
+  const laptop=['animating','modeling','coding','searching'].includes(act), glow=GLOW[act]||GLOW.default;
+  g.clearRect(0,0,260,210);
+  const rnd=k=>{let x=Math.sin(((T/7)|0)*9973+k)*10000; return x-Math.floor(x);};
+  const ink=(w)=>{g.strokeStyle=C.ink; g.lineWidth=w; g.lineJoin='round'; g.lineCap='round';};
+  const blob=(x,y,rx,ry,fill,k,w=2.6)=>{ for(let p=0;p<2;p++){ g.beginPath();
+      for(let i=0;i<=16;i++){const a=2*Math.PI*i/16, j=1+(rnd(k*13+p*50+(i%16))-.5)*.09; const px=x+Math.cos(a)*rx*j, py=y+Math.sin(a)*ry*j; i?g.lineTo(px,py):g.moveTo(px,py);}
+      g.closePath(); if(!p&&fill){g.fillStyle=fill; g.fill();} ink(p?1.1:w); g.stroke(); } };
+  const poly=(pts,fill,k,w=2.6,j=1)=>{ for(let p=0;p<2;p++){ g.beginPath();
+      for(let i=0;i<pts.length;i+=2){const px=pts[i]+(rnd(k*19+p*7+i)-.5)*2*j, py=pts[i+1]+(rnd(k*23+p*5+i)-.5)*2*j; i?g.lineTo(px,py):g.moveTo(px,py);}
+      g.closePath(); if(!p&&fill){g.fillStyle=fill; g.fill();} ink(p?1.1:w); g.stroke(); } };
+  const line=(x0,y0,x1,y1,k,w=2.6,c=C.ink)=>{ for(let p=0;p<2;p++){ g.beginPath(); g.moveTo(x0,y0);
+      g.quadraticCurveTo((x0+x1)/2+(rnd(k+p+9)-.5)*3,(y0+y1)/2+(rnd(k+p+5)-.5)*3,x1,y1); g.strokeStyle=c; g.lineWidth=p?1:w; g.lineCap='round'; g.stroke(); } };
+  const cx=130, cy=88+Math.sin(T*.12)*4, R=27;
+  // scarf tail
+  const top=[],bot_=[]; for(let i=0;i<7;i++){const k=i/6, x=cx-(8+k*62), y=cy+R*.78+Math.sin(T*.25-i*.9)*(3+k*9)+k*6, hf=6-k*3.5; top.push(x,y-hf); bot_.unshift(x,y+hf);}
+  poly(top.concat(bot_),C.scarf,5,2.2,.6);
+  // jetpack
+  for(const s of [-1,1]){ const fx=cx+s*9, fy=cy+R+26, fl=12+(T%5)*3;
+    g.fillStyle=C.fo; g.beginPath(); g.moveTo(fx-4,fy); g.lineTo(fx+4,fy); g.lineTo(fx,fy+fl); g.fill();
+    g.fillStyle=C.fi; g.beginPath(); g.moveTo(fx-2,fy); g.lineTo(fx+2,fy); g.lineTo(fx,fy+fl*.55); g.fill();
+    poly([fx-5,fy-10,fx+5,fy-10,fx+5,fy+1,fx-5,fy+1],C.pack,80+s,1.8,.5); }
+  // body
+  const bx=cx, by=cy+R+12; blob(bx,by,17,15,C.suit,2);
+  g.fillStyle=glow; g.beginPath(); g.ellipse(bx,by+1,4,4,0,0,7); g.fill(); ink(1.5); g.stroke();
+  // arms
+  for(const s of [-1,1]){ let hx,hy; if(laptop){hx=cx+s*24; hy=cy+R*.62+2+Math.sin(T*.9+s*1.7)*2.5;} else {hx=cx+s*(R+10); hy=by+4+Math.sin(T*.12+s)*3;}
+    line(bx+s*14,by-6,hx,hy,50+s,3); if(!laptop) blob(hx,hy,6,6,C.suit,64+s,2.2); }
+  // helmet
+  blob(cx,cy,R,R*.95,C.helmet,1);
+  g.strokeStyle=C.hatch; g.lineWidth=3; g.beginPath(); g.arc(cx,cy,R*.88,.6*Math.PI,1.15*Math.PI); g.stroke();
+  for(const s of [-1,1]) blob(cx+s*R*.98,cy+2,4.5,8,C.scarf,90+s,1.8);
+  poly([cx-R*.72,cy-R*.32,cx-R*.3,cy-R*.52,cx+R*.3,cy-R*.52,cx+R*.72,cy-R*.32,cx+R*.68,cy+R*.25,cx+R*.2,cy+R*.42,cx-R*.2,cy+R*.42,cx-R*.68,cy+R*.25],
+       laptop?(VLIT[act]||C.visor):C.visor,6,2.4,.6);
+  g.strokeStyle='#fff'; g.lineWidth=2; g.beginPath(); g.moveTo(cx-R*.5,cy-R*.25); g.lineTo(cx-R*.3,cy-R*.38); g.stroke();
+  const blink=T%160<5, ey=cy-R*.02+(laptop?3:0);
+  for(const s of [-1,1]){ const ex=cx+s*R*.3; g.strokeStyle=glow; g.fillStyle=glow; g.lineCap='round';
+    if(blink){g.lineWidth=3; g.beginPath(); g.moveTo(ex-5,ey); g.lineTo(ex+5,ey); g.stroke();}
+    else if(laptop){g.lineWidth=4.5; g.beginPath(); g.moveTo(ex-6,ey-1-s*1.5); g.lineTo(ex+6,ey-1+s*1.5); g.stroke();}
+    else {g.beginPath(); g.ellipse(ex,ey-1,4,7,0,0,7); g.fill(); g.fillStyle='#fff'; g.beginPath(); g.arc(ex-1,ey-5,1.5,0,7); g.fill();} }
+  const sway=Math.sin(T*.1)*6; line(cx,cy-R*.92,cx+sway,cy-R-13,40,2.2); blob(cx+sway+6,cy-R-15,7,3.5,C.leaf,41,1.8);
+  poly([cx-18,cy+R*.7,cx+18,cy+R*.7,cx+16,cy+R*.7+9,cx-16,cy+R*.7+9],C.scarf,7,2.2,.5);
+  if(laptop){ // laptop seen from behind: screen faces Safora
+    const tp=cy+R*.62, hg=tp+44, x0=cx-48, x1=cx+48;
+    g.globalAlpha=.22; g.fillStyle=glow; g.beginPath(); g.moveTo(x0+8,tp+2); g.lineTo(x1-8,tp+2); g.lineTo(cx+34,cy+R*.18); g.lineTo(cx-34,cy+R*.18); g.fill(); g.globalAlpha=1;
+    poly([x0,tp,x1,tp,x1-6,hg,x0+6,hg],C.lid,500,2.6,.7);
+    g.strokeStyle='#2a2d35'; g.lineWidth=1; for(let k=0;k<5;k++){const x=x0+58+k*7; g.beginPath(); g.moveTo(x,hg-4); g.lineTo(x+14,hg-18); g.stroke();}
+    const lx=cx, ly=(tp+hg)/2, pu=1+Math.sin(T*.15)*.12;
+    g.globalAlpha=.3; g.fillStyle=glow; g.beginPath(); g.arc(lx,ly,12*pu,0,7); g.fill(); g.globalAlpha=1;
+    blob(lx,ly,9,9,C.lid,510,1.6); g.fillStyle=glow; g.font='bold 13px "Segoe Print", cursive'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('S',lx,ly+1);
+    poly([x0-6,hg,x1+6,hg,x1+10,hg+7,x0-10,hg+7],C.base,520,2.2,.6);
+    for(const s of [-1,1]){ const hx=cx+s*24; for(let f=0;f<4;f++){ const fx=hx-6+f*4, pr=(((T/3)|0)+f*2+(s>0?3:0))%8===0, fy=tp-(pr?1:4);
+        g.lineCap='round'; g.strokeStyle=C.ink; g.lineWidth=4; g.beginPath(); g.moveTo(fx,tp+2); g.lineTo(fx,fy); g.stroke();
+        g.strokeStyle=C.suit; g.lineWidth=2; g.beginPath(); g.moveTo(fx,tp+1); g.lineTo(fx,fy+.5); g.stroke();
+        if(pr){ line(fx-2,fy-5,fx-5,fy-10,600+f+s*10,1.4); line(fx+2,fy-5,fx+5,fy-10,620+f+s*10,1.4);} } }
+    const sym={coding:['{ }','</>',';'],animating:['*','>','*'],modeling:['/\\','[ ]','<>'],searching:['?','www','?']}[act];
+    g.font='bold 11px Consolas, monospace';
+    for(let i=0;i<3;i++){const ph=(T*.8+i*30)%90; if(ph<70){ g.fillStyle=ph<50?glow:C.hatch; g.fillText(sym[i],cx+(i-1)*42+Math.sin(ph*.1+i)*4,tp-6-ph*.9);} }
+  }
+  const txt={animating:'Animating...',modeling:'Modeling...',coding:'Coding...',searching:'Searching the web...',thinking:'hmm...',building:'Building!',idle:'zzz'}[act]||'...';
+  blob(cx,15,txt.length*3.8+14,11,C.paper,70,1.8); g.fillStyle=C.ink; g.font='bold 12px "Segoe Print","Comic Neue",cursive'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(txt,cx,16);
+  requestAnimationFrame(drawBot);
+}
+drawBot();
+load(); setInterval(load, 3000); live(); setInterval(live, 1000); agents(); setInterval(agents, 2000);
+</script>
+</body>
+</html>
